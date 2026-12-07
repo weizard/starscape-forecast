@@ -59,16 +59,52 @@ npm run typecheck
 
 ## 環境變數
 
-| 變數 | 必要 | 用途 |
+| 變數 | 放在哪 | 必要 | 用途 |
+|---|---|---|---|
+| `CWA_API_KEY` | 線上：Worker secret；本機：`.env` | 選用 | 中央氣象署開放資料授權碼；未設定時天氣區塊自動隱藏，其餘功能不受影響 |
+| `CLOUDFLARE_ACCOUNT_ID` | `.env`（不 commit） | 部署必要 | 個人 Cloudflare 帳號 ID。repo 是 public，ID 不寫進程式碼；`scripts/deploy.sh` 部署前會用 `wrangler whoami` 確認目前登入的身分能存取這個帳號，否則拒絕部署 |
+| `CLOUDFLARE_API_TOKEN` | `.env`（不 commit） | 選用 | 留空則使用 `npx wrangler login` 的登入 |
+
+範本見 `.env.example`。CWA 授權碼申請：[opendata.cwa.gov.tw](https://opendata.cwa.gov.tw) 註冊後於會員專區取得。
+
+## 部署（Cloudflare Workers）
+
+以 [OpenNext](https://opennext.js.org/cloudflare)（`@opennextjs/cloudflare`）把 Next.js 部署到 Cloudflare Workers，
+網域由 `wrangler.jsonc` 的 `custom_domain` 自動綁定：
+
+| 環境 | 網址 | 指令 |
 |---|---|---|
-| `CWA_API_KEY` | 選用 | 中央氣象署開放資料授權碼；未設定時天氣區塊自動隱藏，其餘功能不受影響 |
+| 測試 | https://staging.milkyway.weizard.tw | `npm run deploy:staging` |
+| 正式 | https://milkyway.weizard.tw | `npm run deploy:production` |
 
-申請：[opendata.cwa.gov.tw](https://opendata.cwa.gov.tw) 註冊後於會員專區取得授權碼。
+兩個指令都會先跑 `typecheck`，再 `opennextjs-cloudflare build` → `opennextjs-cloudflare deploy`
+（deploy 會把建置時預先產生的頁面寫進該環境的 KV 快取，再上傳 Worker）。
+不要直接執行 `wrangler deploy`，否則會略過帳號檢查與快取寫入。
+部署前 `scripts/deploy.sh` 會檢查：`.env` 有 `CLOUDFLARE_ACCOUNT_ID`、`wrangler whoami` 列出的帳號包含這個 ID、`wrangler.jsonc` 的 KV id 已填入；任一不符就停止。
 
-## 部署
+本機以 Workers 執行環境預覽：`npm run preview`（http://localhost:8787）。
 
-Vercel（或任何支援 Next.js 的平台）：匯入此 repo 即可，Root Directory 用預設根目錄。
-需要天氣功能時在環境變數加入 `CWA_API_KEY`。
+### 第一次設定
+
+1. `cp .env.example .env`，填入 `CLOUDFLARE_ACCOUNT_ID`；`npx wrangler login`（或填 `CLOUDFLARE_API_TOKEN`）。
+2. 建立 ISR 快取用的 KV namespace（正式與測試各一），把 id 填進 `wrangler.jsonc` 的 `kv_namespaces`：
+   ```bash
+   npx wrangler kv namespace create starscape-forecast-cache
+   npx wrangler kv namespace create starscape-forecast-staging-cache
+   ```
+3. （選用）天氣功能：`npx wrangler secret put CWA_API_KEY --env staging`；正式站不加 `--env`。
+
+### 快取（ISR）
+
+景點頁 `/spots/[id]` 每小時重新產生一次（`export const revalidate = 3600`），CWA 的 `fetch` 也快取 1 小時。
+在 Workers 上這些快取存在 KV（`NEXT_INC_CACHE_KV`），過期後第一個請求先拿到舊頁，同時透過
+`WORKER_SELF_REFERENCE` service binding 在背景重新產生（設定見 `open-next.config.ts`）。
+只用到時間型 revalidate，所以沒有設定 tag cache；若日後用到 `revalidateTag` / `revalidatePath`，需另外加上 tag cache。
+
+### 舊站（Vercel）
+
+https://starscape-forecast.vercel.app 是舊的部署，暫時保留、不再更新。
+注意 PWA 安裝與本機資料（出發地、自訂景點）綁在網域上，從舊站換到新網域需要重新安裝、重新設定。
 
 ## 結構
 
@@ -79,6 +115,7 @@ lib/          astro（天文核心）、weather（CWA）、spots、lunar、types
 data/         milkyway-spots.json — 景點資料（單一真實來源）
 astro/        天文計算 PoC（獨立腳本，app 不依賴）
 public/       PWA 圖示與 service worker
+scripts/      sync-data（景點資料同步）、deploy.sh（Cloudflare 部署）
 ```
 
 ## 已知粗糙處

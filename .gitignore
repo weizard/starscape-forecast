@@ -11,3 +11,10 @@ lib/spots-data.json
 
 next-env.d.ts
 tsconfig.tsbuildinfo
+!.env.example
+
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/
+.dev.vars*
+cloudflare-env.d.ts
