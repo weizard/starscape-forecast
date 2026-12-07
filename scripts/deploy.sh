@@ -41,4 +41,5 @@ esac
 
 npx opennextjs-cloudflare build
 # deploy 會先把建置時預先產生的頁面寫進該環境的 KV 快取，再上傳 Worker
-npx opennextjs-cloudflare deploy "${WRANGLER_ENV[@]}"
+# macOS 內建 bash 3.2 在 set -u 下展開空陣列會報 unbound variable，所以用 ${arr[@]+...} 寫法
+npx opennextjs-cloudflare deploy ${WRANGLER_ENV[@]+"${WRANGLER_ENV[@]}"}
