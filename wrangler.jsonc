@@ -1,0 +1,41 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Next.js（OpenNext adapter）部署到 Cloudflare Workers。
+  // account_id 不寫在這裡，由 .env 的 CLOUDFLARE_ACCOUNT_ID 指定。
+  // 部署請用 npm run deploy:staging / npm run deploy:production，不要直接執行 wrangler deploy。
+  //
+  // ⚠ 以下的 routes（網域）與 kv_namespaces 的 id 是原作者自己的部署設定。
+  //    fork 後要部署到自己的 Cloudflare 帳號，請照 README「自己部署（fork）」修改：
+  //    name / services、routes（或改用 workers_dev）、kv_namespaces 的 id。
+  //    沒改就執行 deploy，scripts/deploy.sh 會因 KV id 不屬於你的帳號而拒絕部署。
+  //    只在本機開發（npm run dev / build / preview）不需要改任何東西。
+  "name": "starscape-forecast",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // 正式網址。PWA 的安裝與本機資料（出發地、自訂景點）都綁在網域上，不要再更換。
+  "routes": [{ "pattern": "milkyway.weizard.tw", "custom_domain": true }],
+  // 關閉 *.workers.dev 測試網址與預覽網址，只保留正式網域
+  "workers_dev": false,
+  "preview_urls": false,
+  // ISR 背景重新產生用：指向自己（名稱必須與上面的 name 相同）
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "starscape-forecast" }],
+  // ISR / fetch 快取（見 open-next.config.ts）
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "a1543c0c4b3748f1aa5d9d5e1245b3fc" }],
+
+  "env": {
+    // 測試環境：快取與正式版分開；不同網域 = 不同的本機資料
+    "staging": {
+      "name": "starscape-forecast-staging",
+      "routes": [{ "pattern": "staging.milkyway.weizard.tw", "custom_domain": true }],
+      "workers_dev": false,
+      "preview_urls": false,
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "starscape-forecast-staging" }],
+      "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "63b06e55ee5f441e84c9f008ef23aa40" }]
+    }
+  }
+}
