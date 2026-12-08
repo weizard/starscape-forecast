@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 部署到 Cloudflare Workers（OpenNext adapter）。不要直接呼叫：
+# 部署到 Cloudflare Workers（OpenNext adapter）。不要直接呼叫，請用（網址由 wrangler.jsonc 的 routes 決定）：
 #   npm run deploy:staging      → https://staging.milkyway.weizard.tw
 #   npm run deploy:production   → https://milkyway.weizard.tw
 # 必須在 .env 指定 CLOUDFLARE_ACCOUNT_ID（個人帳號），避免部署到其他（例如公司）帳號。
@@ -30,6 +30,23 @@ fi
 
 if grep -q '__[A-Z]*_KV_ID__' wrangler.jsonc; then
   echo "✗ wrangler.jsonc 的 KV namespace id 還是佔位字串，請先建立 KV（見 README「部署」）" >&2
+  exit 1
+fi
+
+# wrangler.jsonc 裡的 KV namespace 必須屬於 .env 指定的帳號。
+# fork 後沒改 wrangler.jsonc（仍是原作者的 KV id / 網域）就會在這裡停下，而不是部署到一半才失敗。
+KV_JSON=$(npx wrangler kv namespace list 2>/dev/null) || { echo "✗ 無法列出帳號的 KV namespace，拒絕部署" >&2; exit 1; }
+if ! KV_JSON="$KV_JSON" node -e '
+  const fs = require("fs");
+  const owned = new Set(JSON.parse(process.env.KV_JSON).map((n) => n.id));
+  const ids = [...fs.readFileSync("wrangler.jsonc", "utf8").matchAll(/"id"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
+  const missing = ids.filter((id) => !owned.has(id));
+  if (ids.length === 0 || missing.length) {
+    console.error("  wrangler.jsonc 中不屬於此帳號的 KV id：" + (missing.join(", ") || "（找不到任何 KV id）"));
+    process.exit(1);
+  }
+'; then
+  echo "✗ wrangler.jsonc 的 KV namespace 不在 .env 指定的帳號裡。fork 的話請照 README「自己部署（fork）」修改 wrangler.jsonc" >&2
   exit 1
 fi
 

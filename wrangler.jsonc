@@ -3,6 +3,12 @@
   // Next.js（OpenNext adapter）部署到 Cloudflare Workers。
   // account_id 不寫在這裡，由 .env 的 CLOUDFLARE_ACCOUNT_ID 指定。
   // 部署請用 npm run deploy:staging / npm run deploy:production，不要直接執行 wrangler deploy。
+  //
+  // ⚠ 以下的 routes（網域）與 kv_namespaces 的 id 是原作者自己的部署設定。
+  //    fork 後要部署到自己的 Cloudflare 帳號，請照 README「自己部署（fork）」修改：
+  //    name / services、routes（或改用 workers_dev）、kv_namespaces 的 id。
+  //    沒改就執行 deploy，scripts/deploy.sh 會因 KV id 不屬於你的帳號而拒絕部署。
+  //    只在本機開發（npm run dev / build / preview）不需要改任何東西。
   "name": "starscape-forecast",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",

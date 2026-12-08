@@ -34,12 +34,17 @@
 
 ## 開發
 
+需求：Node.js 22.12 以上（Cloudflare 的 wrangler 需要；只跑 `dev`／`build` 的話 Node 20 也可以）。**不需要 Cloudflare 帳號**，也不需要任何金鑰：
+
 ```bash
 npm install
-npm run dev        # http://localhost:3000（prebuild 會自動同步景點資料）
-npm run build
+npm run dev        # http://localhost:3000（predev 會自動同步景點資料）
+npm run build      # 一般的 next build，可直接部署到 Vercel 或其他支援 Next.js 的平台
 npm run typecheck
+npm run preview    # 以 Cloudflare Workers 執行環境在本機預覽（http://localhost:8787），不需登入 Cloudflare
 ```
+
+天氣功能是選用的：在 `.env` 填 `CWA_API_KEY`（`cp .env.example .env`）就會出現，沒填時天氣區塊自動隱藏。
 
 景點資料的單一真實來源是 `data/milkyway-spots.json`；
 `scripts/sync-data.mjs` 會在 dev/build 前複製到 `lib/spots-data.json` 供 bundler import。
@@ -62,15 +67,21 @@ npm run typecheck
 | 變數 | 放在哪 | 必要 | 用途 |
 |---|---|---|---|
 | `CWA_API_KEY` | 線上：Worker secret；本機：`.env` | 選用 | 中央氣象署開放資料授權碼；未設定時天氣區塊自動隱藏，其餘功能不受影響 |
-| `CLOUDFLARE_ACCOUNT_ID` | `.env`（不 commit） | 部署必要 | 個人 Cloudflare 帳號 ID。repo 是 public，ID 不寫進程式碼；`scripts/deploy.sh` 部署前會用 `wrangler whoami` 確認目前登入的身分能存取這個帳號，否則拒絕部署 |
-| `CLOUDFLARE_API_TOKEN` | `.env`（不 commit） | 選用 | 留空則使用 `npx wrangler login` 的登入 |
+| `CLOUDFLARE_ACCOUNT_ID` | `.env`（不 commit） | 部署到 Cloudflare 才需要 | 個人 Cloudflare 帳號 ID。repo 是 public，ID 不寫進程式碼；`scripts/deploy.sh` 部署前會用 `wrangler whoami` 確認目前登入的身分能存取這個帳號，否則拒絕部署 |
+| `CLOUDFLARE_API_TOKEN` | `.env`（不 commit） | 選用 | 部署用；留空則使用 `npx wrangler login` 的登入 |
 
-範本見 `.env.example`。CWA 授權碼申請：[opendata.cwa.gov.tw](https://opendata.cwa.gov.tw) 註冊後於會員專區取得。
+範本見 `.env.example`；`.env` 已列在 `.gitignore`，不會被 commit。CWA 授權碼申請：[opendata.cwa.gov.tw](https://opendata.cwa.gov.tw) 註冊後於會員專區取得。
 
 ## 部署（Cloudflare Workers）
 
 以 [OpenNext](https://opennext.js.org/cloudflare)（`@opennextjs/cloudflare`）把 Next.js 部署到 Cloudflare Workers，
-網域由 `wrangler.jsonc` 的 `custom_domain` 自動綁定：
+網域由 `wrangler.jsonc` 的 `custom_domain` 自動綁定。
+
+> **fork 的人請注意**：`wrangler.jsonc` 裡的網域與 KV namespace id 是本站（原作者）自己的設定。
+> 要部署到你自己的帳號，請照下方「[自己部署（fork）](#自己部署fork)」修改；不改就執行部署，
+> `scripts/deploy.sh` 會因為 KV id 不屬於你的帳號而拒絕部署。不想用 Cloudflare 的話見「[其他平台](#其他平台vercel-等)」。
+
+本站的部署：
 
 | 環境 | 網址 | 指令 |
 |---|---|---|
@@ -80,11 +91,13 @@ npm run typecheck
 兩個指令都會先跑 `typecheck`，再 `opennextjs-cloudflare build` → `opennextjs-cloudflare deploy`
 （deploy 會把建置時預先產生的頁面寫進該環境的 KV 快取，再上傳 Worker）。
 不要直接執行 `wrangler deploy`，否則會略過帳號檢查與快取寫入。
-部署前 `scripts/deploy.sh` 會檢查：`.env` 有 `CLOUDFLARE_ACCOUNT_ID`、`wrangler whoami` 列出的帳號包含這個 ID、`wrangler.jsonc` 的 KV id 已填入；任一不符就停止。
+部署前 `scripts/deploy.sh` 會檢查：`.env` 有 `CLOUDFLARE_ACCOUNT_ID`、`wrangler whoami` 列出的帳號包含這個 ID、
+`wrangler.jsonc` 的 KV id 已填入**且屬於這個帳號**；任一不符就停止。
+`deploy.sh` 只需要 bash（macOS 內建的 3.2 或 Linux 的 4/5 皆可）、Node.js 與 `npx`。
 
 本機以 Workers 執行環境預覽：`npm run preview`（http://localhost:8787）。
 
-### 第一次設定
+### 第一次設定（本站）
 
 1. `cp .env.example .env`，填入 `CLOUDFLARE_ACCOUNT_ID`；`npx wrangler login`（或填 `CLOUDFLARE_API_TOKEN`）。
 2. 建立 ISR 快取用的 KV namespace（正式與測試各一），把 id 填進 `wrangler.jsonc` 的 `kv_namespaces`：
@@ -93,6 +106,34 @@ npm run typecheck
    npx wrangler kv namespace create starscape-forecast-staging-cache
    ```
 3. （選用）天氣功能：`npx wrangler secret put CWA_API_KEY --env staging`；正式站不加 `--env`。
+
+### 自己部署（fork）
+
+需要自己的 Cloudflare 帳號（免費方案即可）。以下步驟只要做一次：
+
+1. 設定帳號：`cp .env.example .env`，填入你的 `CLOUDFLARE_ACCOUNT_ID`；執行 `npx wrangler login`（或在 `.env` 填 `CLOUDFLARE_API_TOKEN`）。
+2. 建立 KV namespace（ISR 快取用；只要正式環境的話建一個就好）：
+   ```bash
+   npx wrangler kv namespace create my-milkyway-cache
+   npx wrangler kv namespace create my-milkyway-staging-cache   # 需要 staging 才建
+   ```
+3. 修改 `wrangler.jsonc`（正式環境在最外層、測試環境在 `env.staging`）：
+   - `kv_namespaces[0].id`：換成步驟 2 輸出的 id。
+   - 網址二選一：
+     - **沒有自己的網域**：刪掉 `routes`，把 `workers_dev` 改成 `true`，部署後網址是 `https://<name>.<你的子網域>.workers.dev`。
+     - **有自己的網域**（已加入同一個 Cloudflare 帳號）：把 `routes` 的 `pattern` 換成你的網域。
+   - （選用）`name` 改成你想要的 Worker 名稱；**`services[0].service` 必須跟著改成同一個名稱**（ISR 背景重新產生用）。
+   - 不需要 staging 的話，整段 `env.staging` 刪掉即可（之後只用 `npm run deploy:production`）。
+4. （選用）天氣：`npx wrangler secret put CWA_API_KEY`（staging 加 `--env staging`）。
+5. `npm run deploy:production`（或 `npm run deploy:staging`）。
+
+注意：PWA 安裝與使用者的本機資料（出發地、自訂景點）綁在網域上，決定網域後盡量不要再換。
+
+### 其他平台（Vercel 等）
+
+`npm run build` 是標準的 `next build`，不依賴 Cloudflare，可以直接匯入 Vercel（框架選 Next.js，其餘用預設值）
+或部署到任何支援 Next.js 的平台。天氣功能就在該平台設定環境變數 `CWA_API_KEY`。
+`wrangler.jsonc`、`open-next.config.ts`、`scripts/deploy.sh` 只供 Cloudflare 部署使用，在其他平台會被忽略。
 
 ### 快取（ISR）
 
