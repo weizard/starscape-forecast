@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.development)",
+      "Read(./.env.staging)",
+      "Read(./.env.production)",
+      "Read(./.dev.vars*)",
+      "Read(./.wrangler/**)",
+      "Read(~/Library/Preferences/.wrangler/**)",
+      "Read(~/.wrangler/**)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(gh repo delete*)"
+    ],
+    "ask": [
+      "Bash(npm run deploy:production*)",
+      "Bash(bash scripts/deploy.sh production*)",
+      "Bash(npx wrangler deploy*)",
+      "Bash(wrangler deploy*)",
+      "Bash(npx wrangler delete*)",
+      "Bash(npx wrangler secret*)",
+      "Bash(npx wrangler kv*)",
+      "Bash(gh repo edit*)",
+      "Bash(gh api -X DELETE*)",
+      "Bash(git push*)",
+      "Bash(git tag -d*)"
+    ]
+  }
+}

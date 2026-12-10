@@ -61,6 +61,7 @@ npm run preview      # 以 Workers 執行環境在本機預覽（http://localhos
 ## 機密與個人部署設定
 
 - 不讀取、不輸出、不提交：`.env`、`.env.*`（`.env.example` 除外）、`.dev.vars*`、wrangler 的登入設定檔、任何 token。
+  - `.claude/settings.json` 用 deny 規則擋下這些檔案，正式部署、`git push`、wrangler 的 secret / KV 操作設成要先詢問。新增 `.env` 變體時要一起更新。
 - 需要新的金鑰或設定值時：放 `.env`，並在 `.env.example` 加空白欄位與說明；不要寫進程式碼。
 - 目前個人部署設定的處理方式：
   - **Cloudflare 帳號 ID**：不在 repo 裡。`wrangler.jsonc` 不寫 `account_id`，改由 `.env` 的 `CLOUDFLARE_ACCOUNT_ID` 提供。
